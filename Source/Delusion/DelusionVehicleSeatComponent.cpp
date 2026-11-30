@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "ChaosWheeledVehicleMovementComponent.h"
 #include "WheeledVehiclePawn.h"
 
 UDelusionVehicleSeatComponent::UDelusionVehicleSeatComponent()
@@ -22,7 +23,13 @@ bool UDelusionVehicleSeatComponent::IsOccupied() const
 float UDelusionVehicleSeatComponent::GetSpeedKmh() const
 {
     const AWheeledVehiclePawn* Vehicle = Cast<AWheeledVehiclePawn>(GetOwner());
-    return Vehicle ? Vehicle->GetMesh()->GetPhysicsLinearVelocity().Size() * 0.036f : 0.0f;
+    if (!Vehicle) { return 0.0f; }
+    if (const UChaosWheeledVehicleMovementComponent* Movement =
+        Vehicle->FindComponentByClass<UChaosWheeledVehicleMovementComponent>())
+    {
+        return FMath::Abs(Movement->GetForwardSpeed()) * 0.036f;
+    }
+    return Vehicle->GetMesh()->GetPhysicsLinearVelocity().Size() * 0.036f;
 }
 
 bool UDelusionVehicleSeatComponent::CanEnter(APawn* Interactor) const
@@ -58,7 +65,7 @@ bool UDelusionVehicleSeatComponent::TryEnter(APawn* Interactor)
     Pedestrian->StopJumping();
     Pedestrian->GetCharacterMovement()->StopMovementImmediately();
 
-    const bool bAutoCamera = Player->bAutoManageActiveCameraTarget;
+    bSavedAutoCameraManagement = Player->bAutoManageActiveCameraTarget;
     Player->bAutoManageActiveCameraTarget = false;
     Player->SetViewTargetWithBlend(Vehicle, TransitionDuration, VTBlend_Cubic, 0.0f, true);
     Pedestrian->GetCharacterMovement()->DisableMovement();
@@ -189,6 +196,7 @@ void UDelusionVehicleSeatComponent::CompleteEntry()
         Pedestrian->SetActorEnableCollision(true);
         Pedestrian->SetActorHiddenInGame(false);
         Pedestrian->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        Player->bAutoManageActiveCameraTarget = bSavedAutoCameraManagement;
         Player->Possess(Pedestrian);
         Player->SetViewTargetWithBlend(Pedestrian, 0.3f);
         Occupant = nullptr;
@@ -227,6 +235,7 @@ void UDelusionVehicleSeatComponent::CompleteExit()
     Pedestrian->SetActorHiddenInGame(false);
     Pedestrian->SetActorEnableCollision(true);
     Pedestrian->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    Player->bAutoManageActiveCameraTarget = bSavedAutoCameraManagement;
     Player->SetControlRotation(FRotator(-10, Vehicle->GetActorRotation().Yaw, 0));
     Player->SetViewTargetWithBlend(Pedestrian, 0.3f, VTBlend_Cubic, 0.0f, true);
     Occupant = nullptr;
@@ -249,6 +258,7 @@ void UDelusionVehicleSeatComponent::CancelTransition()
             Pedestrian->SetActorEnableCollision(true);
             Pedestrian->SetActorHiddenInGame(false);
             Pedestrian->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+            Player->bAutoManageActiveCameraTarget = bSavedAutoCameraManagement;
             Player->Possess(Pedestrian);
             Player->SetViewTargetWithBlend(Pedestrian, 0.3f);
         }
@@ -257,21 +267,31 @@ void UDelusionVehicleSeatComponent::CancelTransition()
     }
     else if (TransitionState == EDelusionVehicleTransitionState::Exiting)
     {
-        // Restore vehicle control if exit was interrupted.
+        // Abort the exit: restore a fully consistent on-foot state and clear the seat.
         if (IsValid(Occupant.Get()) && DriverController.IsValid())
         {
             ADelusionCharacter* Pedestrian = Occupant.Get();
             APlayerController* Player = DriverController.Get();
             AWheeledVehiclePawn* Vehicle = Cast<AWheeledVehiclePawn>(GetOwner());
-            if (Vehicle)
+            if (Vehicle && Player->GetPawn() == Vehicle)
             {
-                Pedestrian->AttachToComponent(Vehicle->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-                Pedestrian->SetActorRelativeLocation(FVector(0, -30, 70));
-                Pedestrian->SetActorHiddenInGame(true);
-                Pedestrian->SetActorEnableCollision(false);
-                Player->Possess(Vehicle);
+                Pedestrian->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+                const FVector RestoreLocation = ExitLocation.IsZero()
+                    ? OnFootTransform.GetLocation() : ExitLocation;
+                Pedestrian->SetActorLocationAndRotation(RestoreLocation,
+                    FRotator(0, Vehicle->GetActorRotation().Yaw, 0), false, nullptr,
+                    ETeleportType::TeleportPhysics);
+                Pedestrian->SetActorHiddenInGame(false);
+                Pedestrian->SetActorEnableCollision(true);
+                Pedestrian->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+                Player->bAutoManageActiveCameraTarget = bSavedAutoCameraManagement;
+                Player->Possess(Pedestrian);
+                Player->SetControlRotation(FRotator(-10, Vehicle->GetActorRotation().Yaw, 0));
+                Player->SetViewTargetWithBlend(Pedestrian, 0.3f, VTBlend_Cubic, 0.0f, true);
             }
         }
+        Occupant = nullptr;
+        DriverController.Reset();
     }
     TransitionState = EDelusionVehicleTransitionState::Idle;
     TransitionTimer = 0.0f;
@@ -300,6 +320,7 @@ void UDelusionVehicleSeatComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
             Occupant->SetActorHiddenInGame(false);
             Occupant->SetActorEnableCollision(true);
             Occupant->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+            DriverController->bAutoManageActiveCameraTarget = bSavedAutoCameraManagement;
             DriverController->Possess(Occupant);
         }
     }

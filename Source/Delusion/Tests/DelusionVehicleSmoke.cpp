@@ -348,6 +348,7 @@ private:
             Test->TestFalse(TEXT("Character is visible after exit"), Foot->IsHidden());
             Test->TestTrue(TEXT("Character collision restored"), Foot->GetActorEnableCollision());
             Test->TestFalse(TEXT("Vehicle HUD hidden on foot"), HasText(TEXT("km/h")));
+            Test->TestTrue(TEXT("Camera auto-manage restored after exit"), Player->bAutoManageActiveCameraTarget);
         });
         Add(TEXT("Walk after exit"), 0.4, [this]
         {

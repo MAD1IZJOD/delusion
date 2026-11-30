@@ -8,9 +8,11 @@
 #include "DelusionVehicleInputComponent.h"
 #include "DelusionVehicleSeatComponent.h"
 #include "DelusionVehicleWheel.h"
+#include "Engine/Attenuation.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "SynthComponents/SynthComponentToneGenerator.h"
 #include "UObject/ConstructorHelpers.h"
@@ -111,9 +113,16 @@ ADelusionVehicle::ADelusionVehicle()
     ChaseCamera->FieldOfView = 80.0f;
 
     EngineSynth = CreateDefaultSubobject<USynthComponentToneGenerator>(TEXT("EngineSynth"));
+    EngineSynth->bAutoActivate = false;
     EngineSynth->SetupAttachment(GetMesh());
     EngineSynth->SetFrequency(80.0f);
     EngineSynth->SetVolume(0.15f);
+    EngineSynth->bAllowSpatialization = true;
+    EngineSynth->bOverrideAttenuation = true;
+    EngineSynth->AttenuationOverrides.bAttenuate = true;
+    EngineSynth->AttenuationOverrides.AttenuationShape = EAttenuationShape::Sphere;
+    EngineSynth->AttenuationOverrides.AttenuationShapeExtents = FVector(300.0f, 0.0f, 0.0f);
+    EngineSynth->AttenuationOverrides.FalloffDistance = 3000.0f;
 
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
@@ -200,15 +209,17 @@ void ADelusionVehicle::Tick(float DeltaSeconds)
     const float LookAhead = FMath::Clamp(ForwardSpeed * 0.05f, -150.0f, 250.0f);
     CameraBoom->TargetOffset = FVector(LookAhead, 0.0f, 0.0f);
 
-    // Update engine audio based on vehicle state.
+    // Update engine audio based on vehicle state. Speed uses the same value as the HUD.
     if (EngineSynth)
     {
-        const float SpeedKmh = FMath::Abs(ForwardSpeed) * 0.036f;
+        const float SpeedKmh = GetSpeedKmh();
         const float Throttle = Movement->GetThrottleInput();
         const float TargetFreq = 80.0f + SpeedKmh * 6.0f;
-        const float TargetVol = 0.08f + Throttle * 0.12f + (SpeedKmh > 1.0f ? 0.05f : 0.0f);
+        const bool bPaused = UGameplayStatics::IsGamePaused(GetWorld());
+        const float TargetVol = bPaused ? 0.0f
+            : 0.08f + Throttle * 0.12f + (SpeedKmh > 1.0f ? 0.05f : 0.0f);
         EngineSynth->SetFrequency(TargetFreq);
-        EngineSynth->SetVolume(FMath::Clamp(TargetVol, 0.05f, 0.35f));
+        EngineSynth->SetVolume(FMath::Clamp(TargetVol, 0.0f, 0.35f));
     }
 }
 

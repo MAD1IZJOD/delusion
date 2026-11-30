@@ -66,4 +66,8 @@ private:
     FTransform OnFootTransform;
     FVector ExitLocation = FVector::ZeroVector;
     float TransitionTimer = 0.0f;
+
+    // Preserved camera-management state from before vehicle entry.
+    UPROPERTY(Transient)
+    bool bSavedAutoCameraManagement = true;
 };

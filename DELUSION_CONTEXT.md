@@ -28,12 +28,12 @@ DELUSION is an original single-player, third-person open-world action game for W
 ## Current repository state
 
 - Branch: `main`, in sync with `origin/main`.
-- Latest commit: `9372e81` record the sprint two milestone five vehicle audio report.
+- Latest commit: `0648490` add a camera restoration assertion to the vehicle smoke test.
 - Working tree: clean.
 
 ## Current milestone
 
-Sprint 2 Milestone 5 — Vehicle audio. Objective: add procedural engine audio using USynthComponentToneGenerator with frequency/volume modulated by speed and throttle. Status: implemented, editor-tested, packaged and runtime-tested; Sprint 0 and Sprint 1 packages unchanged. Sprint 2 is now complete.
+Phase 0 — Sprint 2 corrective engineering. Objective: resolve vehicle camera management, transition state consistency, audio spatialization and speed consistency defects. Status: implemented, editor-tested, packaged and runtime-tested; Sprint 0 and Sprint 1 packages unchanged. Sprint 2 is now corrected and verified.
 
 ## Implemented and verified
 
@@ -87,6 +87,12 @@ Sprint 2 Milestone 5 — Vehicle audio. Objective: add procedural engine audio u
 - Sprint 2 Milestone 5: synth starts in BeginPlay, plays continuously regardless of possession.
 - Sprint 2 Milestone 5: packaged build `Artifacts/Sprint2/Windows`, 48 files, BUILD SUCCESSFUL exit 0.
 - Sprint 2 Milestone 5: packaged tests both suites passed (Sprint0 + Sprint1.Vehicle).
+- Phase 0: bAutoManageActiveCameraTarget saved on entry and restored on exit, failure and cancellation.
+- Phase 0: CancelTransition Exiting branch now fully restores on-foot state and clears seat occupancy.
+- Phase 0: vehicle audio spatialized (bAllowSpatialization, override attenuation, sphere falloff 300-3000 cm); paused audio muted; bAutoActivate disabled to remove duplicate registration.
+- Phase 0: HUD and audio now share one speed value (forward speed via UChaosWheeledVehicleMovementComponent).
+- Phase 0: regression assertion added for camera restoration after exit.
+- Phase 0: packaged build refreshed; idle 59.99 FPS / P99 17.80 ms / 728.7 MiB; driving 59.99 FPS / P99 17.95 ms / 725.6 MiB.
 
 ## Not implemented / not verified
 
@@ -136,11 +142,12 @@ See `SPRINT1_REPORT.md` for the full comparison table. Summary: idle ~49.70 FPS 
 - `Microsoft.VisualBasic.Core` assembly is unavailable under Windows PowerShell; profiler uses `Microsoft.VisualBasic`.
 - UE CSV trailing metadata row can throw `MalformedLineException`; profiler now skips malformed lines.
 - The optional Fab plugin remains disabled (Windows security policy).
+- Phase 0 resolved: camera auto-manage restoration, CancelTransition Exiting state leak, audio spatialization and speed consistency.
 
 ## Next actions
 
-1. Sprint 2 complete. All five milestones implemented and verified.
-2. Awaiting approval for Sprint 3 (world expansion) or further Sprint 2 refinement.
+1. Phase 0 complete. Sprint 2 defects resolved and verified.
+2. Awaiting approval for Sprint 3 (world expansion).
 3. Re-run packaged tests after any gameplay change.
 
 ## Recent change log
@@ -176,3 +183,7 @@ See `SPRINT1_REPORT.md` for the full comparison table. Summary: idle ~49.70 FPS 
 - `6303276` — add procedural engine audio using a synth component — pushed.
 - `7b463fa` — use the tone generator synth component — pushed.
 - `9372e81` — record the sprint two milestone five vehicle audio report — pushed.
+- `9350242` — preserve the vehicle camera management state in the seat component — pushed.
+- `ac60578` — fix vehicle camera restoration and transition state consistency — pushed.
+- `dceb121` — spatialize vehicle audio and use consistent speed calculation — pushed.
+- `0648490` — add a camera restoration assertion to the vehicle smoke test — pushed.
